@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>PhoneBridge Controller</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body { background: #0b0f19; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #111827; border-bottom: 1px solid #1f2937; font-size: 13px; gap: 8px; }
+    .badge { padding: 3px 8px; border-radius: 99px; background: #1e293b; font-size: 12px; }
+    .badge.ok { background: #064e3b; color: #6ee7b7; }
+    .badge.warn { background: #7f1d1d; color: #fca5a5; }
+    .btn { background: #1f2937; color: #e2e8f0; border: 1px solid #374151; border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+    .btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .hub { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .card:active { background: #1e293b; }
+    .stage { position: relative; flex: 1; display: none; align-items: center; justify-content: center; background: #000; overflow: hidden; }
+    canvas { max-width: 100%; max-height: 100%; touch-action: none; }
+    svg#holo { position: absolute; pointer-events: none; }
+    .controls { display: none; flex-direction: column; background: #111827; border-top: 1px solid #1f2937; }
+    .kbd-row { display: flex; gap: 6px; padding: 6px 8px; }
+    .kbd-row input { flex: 1; background: #1f2937; border: 1px solid #374151; color: #fff; border-radius: 8px; padding: 8px 10px; font-size: 14px; user-select: text; -webkit-user-select: text; }
+    .nav-row { display: flex; justify-content: space-around; padding: 6px 8px 10px; gap: 6px; }
+    .nav-row .btn { flex: 1; text-align: center; padding: 8px 4px; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .modal-box { background: #111827; border: 1px solid #374151; border-radius: 14px; width: 100%; max-width: 360px; max-height: 80dvh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-hdr { padding: 12px 14px; border-bottom: 1px solid #1f2937; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+    .modal-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .upi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .upi-key { background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 20px; padding: 14px; border-radius: 10px; text-align: center; cursor: pointer; }
+    .upi-key:active { background: #0284c7; }
+    .toast { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid #38bdf8; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 12px; z-index: 60; display: none; max-width: 90%; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button class="btn" id="btnBackHub" style="display:none;" onclick="showHub()">← Phones</button>
+      <span id="statusBadge" class="badge">Connecting...</span>
+    </div>
+    <div id="telBar" style="display:none;gap:6px;align-items:center;">
+      <span id="batBadge" class="badge">--%</span>
+      <button class="btn" id="btnHolo" onclick="toggleHolo()">🔮 Holo</button>
+      <button class="btn" id="btnUpi" onclick="openUpi()">🔢 UPI</button>
+      <button class="btn" onclick="openApps()">📱 Apps</button>
+    </div>
+  </div>
+
+  <div id="hub" class="hub">
+    <h3 style="font-size:16px;">Connected Home Phones</h3>
+    <div id="deviceList" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="badge">Waiting for phones to connect...</div>
+    </div>
+  </div>
+
+  <div id="stage" class="stage">
+    <canvas id="screen"></canvas>
+    <svg id="holo"></svg>
+  </div>
+
+  <div id="controls" class="controls">
+    <div class="kbd-row">
+      <input id="txtInput" type="text" placeholder="Type here to send to Phone A..." />
+      <button class="btn" onclick="sendText()">Send</button>
+      <button class="btn" onclick="sendCmd({type:'backspace'})">⌫</button>
+      <button class="btn" onclick="sendCmd({type:'enter'})">↵</button>
+    </div>
+    <div class="nav-row">
+      <button class="btn" onclick="sendCmd({type:'nav',action:'back'})">◁ Back</button>
+      <button class="btn" onclick="sendCmd({type:'nav',action:'home'})">○ Home</button>
+      <button class="btn" onclick="sendCmd({type:'nav',action:'recents'})">▢ Recent</button>
+      <button class="btn" onclick="sendCmd({type:'unlock'})">🔓 Unlock</button>
+      <button class="btn" id="btnPause" onclick="toggleMirror()">⏸ Mirror</button>
+    </div>
+  </div>
+
+  <div id="appsModal" class="modal">
+    <div class="modal-box">
+      <div class="modal-hdr"><span>Launch App</span><button class="btn" onclick="closeModal('appsModal')">✕</button></div>
+      <div id="appsList" class="modal-body">Loading...</div>
+    </div>
+  </div>
+
+  <div id="upiModal" class="modal">
+    <div class="modal-box">
+      <div class="modal-hdr"><span>Virtual UPI PIN Keypad</span><button class="btn" onclick="closeModal('upiModal')">✕</button></div>
+      <div class="modal-body">
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">Tap digits to send touch to standard NPCI 3×4 PIN pad:</div>
+        <div class="upi-grid" id="upiGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${location.host}/ws/ctrl`;
+    let ws, activeDevice = null, screenW = 1080, screenH = 2400;
+    let holoOn = false, mirrorPaused = false;
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    const holoSvg = document.getElementById('holo');
+
+    function connect() {
+      ws = new WebSocket(wsUrl);
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => {
+        setBadge('Online', 'ok');
+      };
+      ws.onclose = () => {
+        setBadge('Reconnecting...', 'warn');
+        setTimeout(connect, 2000);
+      };
+      ws.onmessage = (ev) => {
+        if (ev.data instanceof ArrayBuffer) {
+          const blob = new Blob([ev.data], { type: 'image/jpeg' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            URL.revokeObjectURL(url);
+            syncHoloSize();
+          };
+          img.src = url;
+          return;
+        }
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'devices') renderDevices(msg.devices);
+          else if (msg.type === 'telemetry') updateTelemetry(msg);
+          else if (msg.type === 'hologram') renderHolo(msg);
+          else if (msg.type === 'apps') renderApps(msg.apps);
+          else if (msg.type === 'notification') showToast(`${msg.title}: ${msg.text}`);
+        } catch (_) {}
+      };
+    }
+
+    function setBadge(txt, cls) {
+      const b = document.getElementById('statusBadge');
+      b.textContent = txt;
+      b.className = 'badge ' + (cls || '');
+    }
+
+    function renderDevices(list) {
+      const el = document.getElementById('deviceList');
+      if (!list || !list.length) {
+        el.innerHTML = '<div class="badge">No home phones connected yet.</div>';
+        return;
+      }
+      el.innerHTML = list.map(d => `
+        <div class="card" onclick="selectDevice('${d.id}', ${d.screenW||1080}, ${d.screenH||2400})">
+          <div>
+            <div style="font-weight:600;font-size:15px;">📱 ${d.deviceName}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${d.phoneNumber || 'No number'}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="badge ok">${d.battery}% ${d.charging ? '⚡' : ''}</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:4px;">${d.tempC}°C</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selectDevice(id, w, h) {
+      activeDevice = id;
+      screenW = w; screenH = h;
+      sendCmd({ type: 'select', deviceId: id });
+      document.getElementById('hub').style.display = 'none';
+      document.getElementById('stage').style.display = 'flex';
+      document.getElementById('controls').style.display = 'flex';
+      document.getElementById('btnBackHub').style.display = 'inline-block';
+      document.getElementById('telBar').style.display = 'flex';
+    }
+
+    function showHub() {
+      activeDevice = null;
+      document.getElementById('hub').style.display = 'flex';
+      document.getElementById('stage').style.display = 'none';
+      document.getElementById('controls').style.display = 'none';
+      document.getElementById('btnBackHub').style.display = 'none';
+      document.getElementById('telBar').style.display = 'none';
+    }
+
+    function updateTelemetry(m) {
+      const b = document.getElementById('batBadge');
+      b.textContent = `${m.battery}% ${m.charging ? '⚡' : ''} ${m.tempC}°C`;
+      b.className = 'badge ' + (m.tempC >= 42 ? 'warn' : 'ok');
+    }
+
+    function sendCmd(obj) {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+    }
+
+    function sendText() {
+      const inp = document.getElementById('txtInput');
+      if (!inp.value) return;
+      sendCmd({ type: 'text', text: inp.value });
+      inp.value = '';
+    }
+
+    function toggleHolo() {
+      holoOn = !holoOn;
+      document.getElementById('btnHolo').classList.toggle('active', holoOn);
+      sendCmd({ type: 'hologram', enabled: holoOn });
+      if (!holoOn) holoSvg.innerHTML = '';
+    }
+
+    function toggleMirror() {
+      mirrorPaused = !mirrorPaused;
+      document.getElementById('btnPause').classList.toggle('active', mirrorPaused);
+      sendCmd({ type: 'pauseMirror', paused: mirrorPaused });
+    }
+
+    function syncHoloSize() {
+      const r = canvas.getBoundingClientRect();
+      holoSvg.style.width = r.width + 'px';
+      holoSvg.style.height = r.height + 'px';
+      holoSvg.style.left = r.left + 'px';
+      holoSvg.style.top = (r.top - document.getElementById('stage').getBoundingClientRect().top) + 'px';
+    }
+
+    function renderHolo(msg) {
+      if (!holoOn) return;
+      syncHoloSize();
+      const sw = msg.w || screenW, sh = msg.h || screenH;
+      const rw = holoSvg.clientWidth, rh = holoSvg.clientHeight;
+      const sx = rw / sw, sy = rh / sh;
+      holoSvg.innerHTML = (msg.nodes || []).map(n => {
+        const x = n.l * sx, y = n.t * sy, w = (n.r - n.l) * sx, h = (n.b - n.t) * sy;
+        const color = n.edt ? '#fbbf24' : (n.clk ? '#38bdf8' : '#94a3b8');
+        const txt = (n.txt || '').replace(/[<>&]/g, '');
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(56,189,248,0.08)" stroke="${color}" stroke-width="1.5" rx="4"/>` +
+               (txt ? `<text x="${x+4}" y="${Math.max(y+12, 12)}" fill="#fff" font-size="11" font-family="sans-serif">${txt}</text>` : '');
+      }).join('');
+    }
+
+    // Touch handling on canvas
+    let startX = 0, startY = 0, startTime = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      const pt = mapPoint(e);
+      startX = pt.x; startY = pt.y; startTime = Date.now();
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      const pt = mapPoint(e);
+      const dt = Date.now() - startTime;
+      const dist = Math.hypot(pt.x - startX, pt.y - startY);
+      if (dist > 25) {
+        sendCmd({ type: 'swipe', x1: startX, y1: startY, x2: pt.x, y2: pt.y, dur: Math.min(Math.max(dt, 150), 800) });
+      } else if (dt > 500) {
+        sendCmd({ type: 'longpress', x: pt.x, y: pt.y });
+      } else {
+        sendCmd({ type: 'tap', x: pt.x, y: pt.y });
+      }
+    });
+
+    function mapPoint(e) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: Math.round(((e.clientX - r.left) / r.width) * screenW),
+        y: Math.round(((e.clientY - r.top) / r.height) * screenH)
+      };
+    }
+
+    function openApps() {
+      document.getElementById('appsModal').style.display = 'flex';
+      sendCmd({ type: 'apps' });
+    }
+
+    function renderApps(apps) {
+      document.getElementById('appsList').innerHTML = (apps || []).map(a =>
+        `<button class="btn" style="text-align:left;padding:10px;" onclick="sendCmd({type:'launch',pkg:'${a.pkg}'});closeModal('appsModal')">${a.name}</button>`
+      ).join('');
+    }
+
+    function openUpi() {
+      const keys = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'];
+      // Standard NPCI 3x4 keypad region (bottom ~38% of screen)
+      document.getElementById('upiGrid').innerHTML = keys.map((k, idx) => {
+        const col = idx % 3, row = Math.floor(idx / 3);
+        const x = Math.round(screenW * (0.17 + col * 0.33));
+        const y = Math.round(screenH * (0.67 + row * 0.085));
+        return `<div class="upi-key" onclick="sendCmd({type:'tap',x:${x},y:${y}})">${k}</div>`;
+      }).join('');
+      document.getElementById('upiModal').style.display = 'flex';
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 4000);
+    }
+
+    connect();
+  </script>
+</body>
+</html>
