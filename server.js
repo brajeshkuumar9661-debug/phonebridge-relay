@@ -147,3 +147,12 @@ function handleCtrl(ws) {
 server.listen(PORT, () => {
   console.log(`PhoneBridge Relay listening on :${PORT}`);
 });
+
+setInterval(() => {
+  for (const [, h] of hosts.entries()) {
+    if (h.ws.readyState === 1) h.ws.ping();
+  }
+  for (const c of ctrls) {
+    if (c.ws.readyState === 1) c.ws.ping();
+  }
+}, 20000);
