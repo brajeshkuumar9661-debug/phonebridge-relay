@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8080;
 const publicDir = path.join(__dirname, 'public');
 
 const server = http.createServer((req, res) => {
