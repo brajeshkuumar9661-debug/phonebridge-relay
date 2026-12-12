@@ -44,8 +44,8 @@
     </div>
     <div id="telBar" style="display:none;gap:5px;align-items:center;">
       <span id="batBadge" class="badge">--%</span>
-      <button class="btn" id="btnQual" onclick="cycleQuality()">⚡</button>
-      <button class="btn" id="btnHolo" onclick="toggleHolo()">🔮</button>
+      <button class="btn active" id="btnModeScreen" onclick="setMode('screen')">📺 Screen</button>
+      <button class="btn" id="btnModeHolo" onclick="setMode('holo')">🔮 Hologram</button>
       <button class="btn" id="btnUpi" onclick="openUpi()">🔢</button>
       <button class="btn" onclick="openApps()">📱</button>
       <button class="btn" onclick="toggleFullscreen()">⛶</button>
@@ -207,17 +207,22 @@
       inp.value = '';
     }
 
-    function toggleHolo() {
-      holoOn = !holoOn;
-      document.getElementById('btnHolo').classList.toggle('active', holoOn);
-      sendCmd({ type: 'hologram', enabled: holoOn });
-      if (!holoOn) holoSvg.innerHTML = '';
-    }
-
-    function toggleMirror() {
-      mirrorPaused = !mirrorPaused;
-      document.getElementById('btnPause').classList.toggle('active', mirrorPaused);
+    function setMode(mode) {
+      holoOn = (mode === 'holo');
+      mirrorPaused = holoOn;
+      document.getElementById('btnModeScreen').classList.toggle('active', !holoOn);
+      document.getElementById('btnModeHolo').classList.toggle('active', holoOn);
       sendCmd({ type: 'pauseMirror', paused: mirrorPaused });
+      sendCmd({ type: 'hologram', enabled: holoOn });
+      if (holoOn) {
+        canvas.width = screenW;
+        canvas.height = screenH;
+        ctx.fillStyle = '#050811';
+        ctx.fillRect(0, 0, screenW, screenH);
+        syncHoloSize();
+      } else {
+        holoSvg.innerHTML = '';
+      }
     }
 
     function syncHoloSize() {
