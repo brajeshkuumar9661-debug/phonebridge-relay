@@ -44,7 +44,8 @@
     </div>
     <div id="telBar" style="display:none;gap:5px;align-items:center;">
       <span id="batBadge" class="badge">--%</span>
-      <span class="badge ok">🔮 Hologram</span>
+      <button class="btn active" id="btnModeScreen" onclick="setMode('screen')">📺 Screen</button>
+      <button class="btn" id="btnModeHolo" onclick="setMode('holo')">🔮 Hologram</button>
       <button class="btn" id="btnUpi" onclick="openUpi()">🔢</button>
       <button class="btn" onclick="openApps()">📱</button>
       <button class="btn" onclick="toggleFullscreen()">⛶</button>
@@ -117,7 +118,20 @@
         setTimeout(connect, 2000);
       };
       ws.onmessage = (ev) => {
-        if (ev.data instanceof ArrayBuffer) return;
+        if (ev.data instanceof ArrayBuffer) {
+          if (holoOn) return;
+          const blob = new Blob([ev.data], { type: 'image/jpeg' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            URL.revokeObjectURL(url);
+          };
+          img.src = url;
+          return;
+        }
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'devices') renderDevices(msg.devices);
@@ -158,20 +172,31 @@
     function selectDevice(id, w, h) {
       activeDevice = id;
       screenW = w; screenH = h;
-      holoOn = true;
       sendCmd({ type: 'select', deviceId: id });
-      sendCmd({ type: 'pauseMirror', paused: true });
-      sendCmd({ type: 'hologram', enabled: true });
+      setMode('screen');
       document.getElementById('hub').style.display = 'none';
       document.getElementById('stage').style.display = 'flex';
       document.getElementById('controls').style.display = 'flex';
       document.getElementById('btnBackHub').style.display = 'inline-block';
       document.getElementById('telBar').style.display = 'flex';
-      canvas.width = screenW;
-      canvas.height = screenH;
-      ctx.fillStyle = '#050811';
-      ctx.fillRect(0, 0, screenW, screenH);
-      syncHoloSize();
+    }
+
+    function setMode(mode) {
+      holoOn = (mode === 'holo');
+      mirrorPaused = holoOn;
+      document.getElementById('btnModeScreen').classList.toggle('active', !holoOn);
+      document.getElementById('btnModeHolo').classList.toggle('active', holoOn);
+      sendCmd({ type: 'pauseMirror', paused: mirrorPaused });
+      sendCmd({ type: 'hologram', enabled: holoOn });
+      if (holoOn) {
+        canvas.width = screenW;
+        canvas.height = screenH;
+        ctx.fillStyle = '#050811';
+        ctx.fillRect(0, 0, screenW, screenH);
+        syncHoloSize();
+      } else {
+        holoSvg.innerHTML = '';
+      }
     }
 
     function showHub() {
