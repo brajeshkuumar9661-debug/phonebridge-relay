@@ -117,20 +117,7 @@
         setTimeout(connect, 2000);
       };
       ws.onmessage = (ev) => {
-        if (ev.data instanceof ArrayBuffer) {
-          const blob = new Blob([ev.data], { type: 'image/jpeg' });
-          const url = URL.createObjectURL(blob);
-          const img = new Image();
-          img.onload = () => {
-            canvas.width = img.width;
-            canvas.height = img.height;
-            ctx.drawImage(img, 0, 0);
-            URL.revokeObjectURL(url);
-            syncHoloSize();
-          };
-          img.src = url;
-          return;
-        }
+        if (ev.data instanceof ArrayBuffer) return;
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'devices') renderDevices(msg.devices);
