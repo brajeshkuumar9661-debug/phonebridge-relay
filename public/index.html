@@ -44,8 +44,7 @@
     </div>
     <div id="telBar" style="display:none;gap:5px;align-items:center;">
       <span id="batBadge" class="badge">--%</span>
-      <button class="btn active" id="btnModeScreen" onclick="setMode('screen')">📺 Screen</button>
-      <button class="btn" id="btnModeHolo" onclick="setMode('holo')">🔮 Hologram</button>
+      <span class="badge ok">🔮 Hologram</span>
       <button class="btn" id="btnUpi" onclick="openUpi()">🔢</button>
       <button class="btn" onclick="openApps()">📱</button>
       <button class="btn" onclick="toggleFullscreen()">⛶</button>
@@ -76,7 +75,6 @@
       <button class="btn" onclick="sendCmd({type:'nav',action:'home'})">○ Home</button>
       <button class="btn" onclick="sendCmd({type:'nav',action:'recents'})">▢ Recent</button>
       <button class="btn" onclick="sendCmd({type:'unlock'})">🔓 Unlock</button>
-      <button class="btn" id="btnPause" onclick="toggleMirror()">⏸ Mirror</button>
     </div>
   </div>
 
@@ -173,12 +171,20 @@
     function selectDevice(id, w, h) {
       activeDevice = id;
       screenW = w; screenH = h;
+      holoOn = true;
       sendCmd({ type: 'select', deviceId: id });
+      sendCmd({ type: 'pauseMirror', paused: true });
+      sendCmd({ type: 'hologram', enabled: true });
       document.getElementById('hub').style.display = 'none';
       document.getElementById('stage').style.display = 'flex';
       document.getElementById('controls').style.display = 'flex';
       document.getElementById('btnBackHub').style.display = 'inline-block';
       document.getElementById('telBar').style.display = 'flex';
+      canvas.width = screenW;
+      canvas.height = screenH;
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(0, 0, screenW, screenH);
+      syncHoloSize();
     }
 
     function showHub() {
